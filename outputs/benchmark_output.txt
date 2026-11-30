@@ -1,0 +1,91 @@
+
+--- Sorting ---
+Merge Sort                 n=100          0.187 ms 
+Quick Sort                 n=100          0.318 ms 
+Insertion Sort             n=100          0.346 ms 
+Merge Sort                 n=500          1.216 ms 
+Quick Sort                 n=500          1.992 ms 
+Insertion Sort             n=500          8.270 ms 
+Merge Sort                 n=1000         2.629 ms 
+Quick Sort                 n=1000         4.211 ms 
+Insertion Sort             n=1000        36.756 ms 
+Merge Sort                 n=2000         5.895 ms 
+Quick Sort                 n=2000         9.013 ms 
+Insertion Sort             n=2000       209.782 ms 
+Merge Sort                 n=4000        22.268 ms 
+Quick Sort                 n=4000        28.092 ms 
+Insertion Sort             n=4000       818.386 ms 
+
+--- Knapsack DP (capacity = 5 * n/10 ... fixed W=100 and varying n) ---
+Knapsack DP (full table)   n=20           0.250 ms 
+Knapsack DP (1-D array)    n=20           0.209 ms 
+Greedy (not optimal)       n=20           0.004 ms value gap vs DP 1.07%
+Knapsack DP (full table)   n=50           0.472 ms 
+Knapsack DP (1-D array)    n=50           0.764 ms 
+Greedy (not optimal)       n=50           0.008 ms value gap vs DP 0.00%
+Knapsack DP (full table)   n=100          1.064 ms 
+Knapsack DP (1-D array)    n=100          1.146 ms 
+Greedy (not optimal)       n=100          0.015 ms value gap vs DP 0.00%
+Knapsack DP (full table)   n=200          1.721 ms 
+Knapsack DP (1-D array)    n=200          2.198 ms 
+Greedy (not optimal)       n=200          0.031 ms value gap vs DP 0.41%
+Knapsack DP (full table)   n=400          3.900 ms 
+Knapsack DP (1-D array)    n=400          4.372 ms 
+Greedy (not optimal)       n=400          0.064 ms value gap vs DP 0.00%
+Knapsack DP (full table)   n=800          9.105 ms 
+Knapsack DP (1-D array)    n=800          9.354 ms 
+Greedy (not optimal)       n=800          0.173 ms value gap vs DP 0.18%
+
+--- Dijkstra ---
+Dijkstra (1 source)        n=50           0.048 ms edges=185
+Dijkstra (1 source)        n=100          0.109 ms edges=381
+Dijkstra (1 source)        n=200          0.266 ms edges=777
+Dijkstra (1 source)        n=400          0.567 ms edges=1587
+Dijkstra (1 source)        n=800          1.608 ms edges=3181
+Dijkstra (1 source)        n=1600         3.137 ms edges=6381
+
+--- Nearest-Neighbour TSP (incl. Dijkstra matrix) ---
+Distance matrix (Dijkstra) n=5            1.451 ms 
+Nearest-Neighbour TSP      n=5            0.004 ms length=26.0
+2-opt improvement          n=5            0.029 ms length=26.0
+Distance matrix (Dijkstra) n=10           2.750 ms 
+Nearest-Neighbour TSP      n=10           0.010 ms length=53.9
+2-opt improvement          n=10           0.277 ms length=50.8
+Distance matrix (Dijkstra) n=20           5.498 ms 
+Nearest-Neighbour TSP      n=20           0.031 ms length=86.5
+2-opt improvement          n=20           1.261 ms length=83.8
+Distance matrix (Dijkstra) n=40          10.773 ms 
+Nearest-Neighbour TSP      n=40           0.110 ms length=181.2
+2-opt improvement          n=40          15.813 ms length=164.2
+Distance matrix (Dijkstra) n=80          26.659 ms 
+Nearest-Neighbour TSP      n=80           0.406 ms length=298.8
+2-opt improvement          n=80         168.184 ms length=271.7
+Distance matrix (Dijkstra) n=160        129.254 ms 
+Nearest-Neighbour TSP      n=160          1.702 ms length=612.5
+
+--- NN quality vs brute-force optimum ---
+Average NN / optimal = 1.092 ; 2-opt / optimal = 1.007 (8 stops, 15 random graphs)
+
+--- Full pipeline ---
+Pipeline: sort             n=10           0.019 ms 
+Pipeline: knapsack         n=10           0.111 ms 
+Pipeline: dijkstra         n=10           0.934 ms stops=10
+Pipeline: TSP              n=10           0.020 ms 
+Pipeline: sort             n=100          0.214 ms 
+Pipeline: knapsack         n=100          1.206 ms 
+Pipeline: dijkstra         n=100          2.006 ms stops=26
+Pipeline: TSP              n=100          0.066 ms 
+Pipeline: sort             n=500          1.243 ms 
+Pipeline: knapsack         n=500         10.556 ms 
+Pipeline: dijkstra         n=500          6.889 ms stops=50
+Pipeline: TSP              n=500          0.251 ms 
+Pipeline: sort             n=1000         3.080 ms 
+Pipeline: knapsack         n=1000        33.291 ms 
+Pipeline: dijkstra         n=1000        30.167 ms stops=96
+Pipeline: TSP              n=1000         1.333 ms 
+Pipeline: sort             n=2000         6.158 ms 
+Pipeline: knapsack         n=2000       136.824 ms 
+Pipeline: dijkstra         n=2000       134.531 ms stops=182
+Pipeline: TSP              n=2000         3.671 ms 
+
+Charts saved to outputs/charts/

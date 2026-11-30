@@ -1,1 +1,79 @@
-
+step,input_size,time_ms,note
+Merge Sort,100,0.1873,
+Quick Sort,100,0.3177,
+Insertion Sort,100,0.3457,
+Merge Sort,500,1.2164,
+Quick Sort,500,1.9916,
+Insertion Sort,500,8.2704,
+Merge Sort,1000,2.6295,
+Quick Sort,1000,4.211,
+Insertion Sort,1000,36.7556,
+Merge Sort,2000,5.8954,
+Quick Sort,2000,9.0131,
+Insertion Sort,2000,209.782,
+Merge Sort,4000,22.2679,
+Quick Sort,4000,28.092,
+Insertion Sort,4000,818.3865,
+Knapsack DP (full table),20,0.2499,
+Knapsack DP (1-D array),20,0.2093,
+Greedy (not optimal),20,0.0044,value gap vs DP 1.07%
+Knapsack DP (full table),50,0.4722,
+Knapsack DP (1-D array),50,0.7638,
+Greedy (not optimal),50,0.0083,value gap vs DP 0.00%
+Knapsack DP (full table),100,1.0639,
+Knapsack DP (1-D array),100,1.1462,
+Greedy (not optimal),100,0.0149,value gap vs DP 0.00%
+Knapsack DP (full table),200,1.7212,
+Knapsack DP (1-D array),200,2.1976,
+Greedy (not optimal),200,0.031,value gap vs DP 0.41%
+Knapsack DP (full table),400,3.8996,
+Knapsack DP (1-D array),400,4.3716,
+Greedy (not optimal),400,0.0645,value gap vs DP 0.00%
+Knapsack DP (full table),800,9.1051,
+Knapsack DP (1-D array),800,9.3537,
+Greedy (not optimal),800,0.173,value gap vs DP 0.18%
+Dijkstra (1 source),50,0.0482,edges=185
+Dijkstra (1 source),100,0.1087,edges=381
+Dijkstra (1 source),200,0.2657,edges=777
+Dijkstra (1 source),400,0.5671,edges=1587
+Dijkstra (1 source),800,1.6077,edges=3181
+Dijkstra (1 source),1600,3.1369,edges=6381
+Distance matrix (Dijkstra),5,1.4508,
+Nearest-Neighbour TSP,5,0.0042,length=26.0
+2-opt improvement,5,0.0289,length=26.0
+Distance matrix (Dijkstra),10,2.7498,
+Nearest-Neighbour TSP,10,0.0098,length=53.9
+2-opt improvement,10,0.2769,length=50.8
+Distance matrix (Dijkstra),20,5.498,
+Nearest-Neighbour TSP,20,0.0309,length=86.5
+2-opt improvement,20,1.2608,length=83.8
+Distance matrix (Dijkstra),40,10.7725,
+Nearest-Neighbour TSP,40,0.1104,length=181.2
+2-opt improvement,40,15.8129,length=164.2
+Distance matrix (Dijkstra),80,26.6592,
+Nearest-Neighbour TSP,80,0.4061,length=298.8
+2-opt improvement,80,168.1838,length=271.7
+Distance matrix (Dijkstra),160,129.2537,
+Nearest-Neighbour TSP,160,1.7018,length=612.5
+NN/optimal ratio (avg of 15),8,1.0921,
+2opt/optimal ratio (avg of 15),8,1.0073,
+Pipeline: sort,10,0.0191,
+Pipeline: knapsack,10,0.1112,
+Pipeline: dijkstra,10,0.9342,stops=10
+Pipeline: TSP,10,0.0199,
+Pipeline: sort,100,0.2136,
+Pipeline: knapsack,100,1.206,
+Pipeline: dijkstra,100,2.0059,stops=26
+Pipeline: TSP,100,0.0657,
+Pipeline: sort,500,1.2426,
+Pipeline: knapsack,500,10.5561,
+Pipeline: dijkstra,500,6.8886,stops=50
+Pipeline: TSP,500,0.2515,
+Pipeline: sort,1000,3.08,
+Pipeline: knapsack,1000,33.291,
+Pipeline: dijkstra,1000,30.1673,stops=96
+Pipeline: TSP,1000,1.3334,
+Pipeline: sort,2000,6.1575,
+Pipeline: knapsack,2000,136.8237,
+Pipeline: dijkstra,2000,134.5314,stops=182
+Pipeline: TSP,2000,3.671,

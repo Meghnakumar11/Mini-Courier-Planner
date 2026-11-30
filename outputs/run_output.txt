@@ -1,0 +1,136 @@
+
+==============================================================================
+PHASE 1 - INPUT DATA
+==============================================================================
+15 parcels loaded (value = 10*priority + (24 - deadline))
+ID   Customer      Destination          Kg Pri DL(h) Value
+P01  Aarav Sharma  CyberHub              4   5     3    71
+P02  Diya Verma    Sector29              3   2    10    34
+P03  Rohan Mehta   UdyogVihar            6   4     5    59
+P04  Isha Kapoor   GolfCourseRd          8   3     8    46
+P05  Kabir Singh   MGRoad                5   5     2    72
+P06  Meera Nair    SohnaRoad             7   3    12    42
+P07  Vihaan Gupta  Sector56              9   2     6    38
+P08  Anaya Joshi   DLFPhase3             2   4     4    60
+P09  Arjun Malik   PalamVihar           10   1    20    14
+P10  Sara Khan     BadshahpurVillage     6   3     9    45
+P11  Dev Chauhan   Manesar              12   2    18    26
+P12  Tara Bansal   CyberHub              3   3     7    47
+P13  Yash Rao      MGRoad                4   4     6    58
+P14  Nisha Pillai  Sector56              5   5     4    70
+P15  Ishaan Das    DLFPhase3             7   1    15    19
+
+Van capacity: 30 kg | Depot: Depot
+Graph: 12 locations, 21 roads
+
+Adjacency list (node -> [(neighbour, km), ...])
+  BadshahpurVillage -> Manesar:14, Sector56:3.9, SohnaRoad:4.8
+  CyberHub     -> DLFPhase3:2.2, Depot:4.2, Sector29:2.4, UdyogVihar:3
+  DLFPhase3    -> CyberHub:2.2, PalamVihar:7.4, Sector56:6, UdyogVihar:2.8
+  Depot        -> CyberHub:4.2, GolfCourseRd:5, Sector29:3.1
+  GolfCourseRd -> Depot:5, MGRoad:2.9, SohnaRoad:6.5
+  MGRoad       -> GolfCourseRd:2.9, Sector29:3.6, Sector56:4.1, SohnaRoad:5.2
+  Manesar      -> BadshahpurVillage:14, PalamVihar:9.1, UdyogVihar:12.5
+  PalamVihar   -> DLFPhase3:7.4, Manesar:9.1, Sector29:8
+  Sector29     -> CyberHub:2.4, Depot:3.1, MGRoad:3.6, PalamVihar:8
+  Sector56     -> BadshahpurVillage:3.9, DLFPhase3:6, MGRoad:4.1, SohnaRoad:3.3
+  SohnaRoad    -> BadshahpurVillage:4.8, GolfCourseRd:6.5, MGRoad:5.2, Sector56:3.3
+  UdyogVihar   -> CyberHub:3, DLFPhase3:2.8, Manesar:12.5
+
+==============================================================================
+PHASE 2A - PRIORITISATION (Merge Sort: earliest deadline, then highest priority)
+==============================================================================
+Parcels in delivery-priority order:
+ID   Customer      Destination          Kg Pri DL(h) Value
+P05  Kabir Singh   MGRoad                5   5     2    72
+P01  Aarav Sharma  CyberHub              4   5     3    71
+P14  Nisha Pillai  Sector56              5   5     4    70
+P08  Anaya Joshi   DLFPhase3             2   4     4    60
+P03  Rohan Mehta   UdyogVihar            6   4     5    59
+P13  Yash Rao      MGRoad                4   4     6    58
+P07  Vihaan Gupta  Sector56              9   2     6    38
+P12  Tara Bansal   CyberHub              3   3     7    47
+P04  Isha Kapoor   GolfCourseRd          8   3     8    46
+P10  Sara Khan     BadshahpurVillage     6   3     9    45
+P02  Diya Verma    Sector29              3   2    10    34
+P06  Meera Nair    SohnaRoad             7   3    12    42
+P15  Ishaan Das    DLFPhase3             7   1    15    19
+P11  Dev Chauhan   Manesar              12   2    18    26
+P09  Arjun Malik   PalamVihar           10   1    20    14
+
+==============================================================================
+PHASE 2B - BOX FILLING (0/1 Knapsack, Dynamic Programming)
+==============================================================================
+DP table  (rows = parcels considered, columns = capacity in kg)
+           0   1   2   3   4   5   6   7   8   9  10  11  12  13  14  15  16  17  18  19  20  21  22  23  24  25  26  27  28  29  30
+    none   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
+     P05   0   0   0   0   0  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72  72
+     P01   0   0   0   0  71  72  72  72  72 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143 143
+     P14   0   0   0   0  71  72  72  72  72 143 143 143 143 143 213 213 213 213 213 213 213 213 213 213 213 213 213 213 213 213 213
+     P08   0   0  60  60  71  72 131 132 132 143 143 203 203 203 213 213 273 273 273 273 273 273 273 273 273 273 273 273 273 273 273
+     P03   0   0  60  60  71  72 131 132 132 143 143 203 203 203 213 213 273 273 273 273 273 273 332 332 332 332 332 332 332 332 332
+     P13   0   0  60  60  71  72 131 132 132 143 189 203 203 203 213 261 273 273 273 273 331 331 332 332 332 332 390 390 390 390 390
+     P07   0   0  60  60  71  72 131 132 132 143 189 203 203 203 213 261 273 273 273 273 331 331 332 332 332 332 390 390 390 390 390
+     P12   0   0  60  60  71 107 131 132 132 178 189 203 203 236 250 261 273 273 308 320 331 331 332 378 378 379 390 390 390 437 437
+     P04   0   0  60  60  71 107 131 132 132 178 189 203 203 236 250 261 273 273 308 320 331 331 332 378 378 379 390 390 390 437 437
+     P10   0   0  60  60  71 107 131 132 132 178 189 203 203 236 250 261 273 273 308 320 331 331 332 378 378 379 390 390 390 437 437
+     P02   0   0  60  60  71 107 131 132 141 178 189 203 212 236 250 261 273 284 308 320 331 342 354 378 378 379 412 412 413 437 437
+     P06   0   0  60  60  71 107 131 132 141 178 189 203 212 236 250 261 273 284 308 320 331 342 354 378 378 379 412 412 413 437 437
+     P15   0   0  60  60  71 107 131 132 141 178 189 203 212 236 250 261 273 284 308 320 331 342 354 378 378 379 412 412 413 437 437
+     P11   0   0  60  60  71 107 131 132 141 178 189 203 212 236 250 261 273 284 308 320 331 342 354 378 378 379 412 412 413 437 437
+     P09   0   0  60  60  71 107 131 132 141 178 189 203 212 236 250 261 273 284 308 320 331 342 354 378 378 379 412 412 413 437 437
+
+Optimal total value = 437 | load = 29/30 kg | parcels = 7
+
+SELECTED parcels for this trip:
+ID   Customer      Destination          Kg Pri DL(h) Value
+P05  Kabir Singh   MGRoad                5   5     2    72
+P01  Aarav Sharma  CyberHub              4   5     3    71
+P14  Nisha Pillai  Sector56              5   5     4    70
+P08  Anaya Joshi   DLFPhase3             2   4     4    60
+P03  Rohan Mehta   UdyogVihar            6   4     5    59
+P13  Yash Rao      MGRoad                4   4     6    58
+P12  Tara Bansal   CyberHub              3   3     7    47
+
+Left for next trip: P07, P04, P10, P02, P06, P15, P11, P09
+
+==============================================================================
+PHASE 3 - ROUTE MAKER (Dijkstra + Nearest-Neighbour TSP)
+==============================================================================
+Shortest road distance matrix between stops (km):
+                         Depot  CyberHub DLFPhase3    MGRoad  Sector56 UdyogViha
+Depot                      0.0       4.2       6.4       6.7      10.8       7.2
+CyberHub                   4.2       0.0       2.2       6.0       8.2       3.0
+DLFPhase3                  6.4       2.2       0.0       8.2       6.0       2.8
+MGRoad                     6.7       6.0       8.2       0.0       4.1       9.0
+Sector56                  10.8       8.2       6.0       4.1       0.0       8.8
+UdyogVihar                 7.2       3.0       2.8       9.0       8.8       0.0
+
+Delivery stop sequence : Depot -> CyberHub -> DLFPhase3 -> UdyogVihar -> Sector56 -> MGRoad -> Depot
+Total route length     : 28.8 km
+Full road path         : Depot -> CyberHub -> DLFPhase3 -> UdyogVihar -> DLFPhase3 -> Sector56 -> MGRoad -> Sector29 -> Depot
+
+Leg-by-leg breakdown (ETA assumes 30 km/h, 5 min per stop):
+  Depot             -> CyberHub            4.2 km   ETA  0.1 h
+  CyberHub          -> DLFPhase3           2.2 km   ETA  0.3 h
+  DLFPhase3         -> UdyogVihar          2.8 km   ETA  0.5 h
+  UdyogVihar        -> Sector56            8.8 km   ETA  0.8 h
+  Sector56          -> MGRoad              4.1 km   ETA  1.1 h
+  MGRoad            -> Depot               6.7 km   ETA  1.4 h
+
+Deadline check:
+  P05 -> MGRoad             ETA 1.07 h  deadline  2 h  OK
+  P01 -> CyberHub           ETA 0.14 h  deadline  3 h  OK
+  P14 -> Sector56           ETA 0.85 h  deadline  4 h  OK
+  P08 -> DLFPhase3          ETA 0.30 h  deadline  4 h  OK
+  P03 -> UdyogVihar         ETA 0.47 h  deadline  5 h  OK
+  P13 -> MGRoad             ETA 1.07 h  deadline  6 h  OK
+  P12 -> CyberHub           ETA 0.14 h  deadline  7 h  OK
+
+==============================================================================
+RUNTIME OF MAJOR STEPS (this dataset)
+==============================================================================
+  Merge Sort                  0.0305 ms
+  Knapsack DP                 0.0556 ms
+  Dijkstra (all stops)        0.0878 ms
+  Nearest-Neighbour TSP       0.0139 ms

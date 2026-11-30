@@ -1,0 +1,16 @@
+[PASS] merge_sort == Python sorted()
+[PASS] insertion_sort == merge_sort
+[PASS] quick_sort keys == merge_sort keys
+[PASS] merge_sort empty / single list
+[PASS] merge_sort on 500 random parcels is sorted
+[PASS] knapsack DP == brute force on 30 random instances
+[PASS] knapsack on sample data = 437 and >= greedy
+[PASS] knapsack capacity 0 -> value 0
+[PASS] Dijkstra Depot->DLFPhase3 = 6.4
+[PASS] Dijkstra Depot->Manesar = 19.7 via CyberHub-UdyogVihar
+[PASS] Dijkstra == Bellman-Ford on random 60-node graph
+[PASS] NN route starts/ends at Depot and visits every stop once
+[PASS] NN length 28.8 >= optimum 26.8
+[PASS] 2-opt never worse than NN
+
+14/14 tests passed
