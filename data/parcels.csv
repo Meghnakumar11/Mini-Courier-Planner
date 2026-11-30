@@ -1,1 +1,16 @@
-
+parcel_id,customer,destination,weight_kg,priority,deadline_hours
+P01,Aarav Sharma,CyberHub,4,5,3
+P02,Diya Verma,Sector29,3,2,10
+P03,Rohan Mehta,UdyogVihar,6,4,5
+P04,Isha Kapoor,GolfCourseRd,8,3,8
+P05,Kabir Singh,MGRoad,5,5,2
+P06,Meera Nair,SohnaRoad,7,3,12
+P07,Vihaan Gupta,Sector56,9,2,6
+P08,Anaya Joshi,DLFPhase3,2,4,4
+P09,Arjun Malik,PalamVihar,10,1,20
+P10,Sara Khan,BadshahpurVillage,6,3,9
+P11,Dev Chauhan,Manesar,12,2,18
+P12,Tara Bansal,CyberHub,3,3,7
+P13,Yash Rao,MGRoad,4,4,6
+P14,Nisha Pillai,Sector56,5,5,4
+P15,Ishaan Das,DLFPhase3,7,1,15
