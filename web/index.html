@@ -1,0 +1,674 @@
+<title>Courier Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: sticky controls over a stepped workspace (parcels -> priority -> box fill -> route), one panel at a time. */
+:root{
+  --bg:#EDF0F2; --surface:#FFFFFF; --surface2:#F4F6F8; --ink:#121C26; --muted:#586674; --line:#D5DBE0;
+  --blue:#1D5FA6; --route:#D4480B; --depot:#E3A400; --teal:#0F7B6C;
+  --good:#1E7B46; --good-bg:#E1F2E8; --bad:#B3261E; --bad-bg:#FBE4E1; --warn-bg:#FFF1CC;
+  --font-display:"Space Grotesk",system-ui,sans-serif; --font-body:"Inter",system-ui,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E151C; --surface:#16202A; --surface2:#1C2833; --ink:#E6ECF1; --muted:#93A2AF; --line:#2A3844;
+  --blue:#6AA7E8; --route:#FF7A3D; --depot:#F2B93B; --teal:#46C2AE;
+  --good:#5CCB8A; --good-bg:#16342A; --bad:#FF8A80; --bad-bg:#3A1F1D; --warn-bg:#3A311A; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#0E151C; --surface:#16202A; --surface2:#1C2833; --ink:#E6ECF1; --muted:#93A2AF; --line:#2A3844;
+  --blue:#6AA7E8; --route:#FF7A3D; --depot:#F2B93B; --teal:#46C2AE;
+  --good:#5CCB8A; --good-bg:#16342A; --bad:#FF8A80; --bad-bg:#3A1F1D; --warn-bg:#3A311A; color-scheme:dark; }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:26px;font-weight:700}
+h2{font-size:18px;font-weight:600}
+h3{font-size:14px;font-weight:600}
+.mono,td.n,.kpi b,.dp td{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+header.top p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+
+.controls{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field .row{display:flex;gap:10px;align-items:center}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input[type=number],input[type=text],select,textarea{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+input[type=range]{width:100%;accent-color:var(--blue)}
+textarea{font-family:var(--font-mono);font-size:12px;min-height:150px;resize:vertical;white-space:pre}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button{cursor:pointer;background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:500}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--blue);border-color:var(--blue);color:var(--surface)}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+.kpis{display:flex;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.kpi{flex:1 1 160px;padding:12px 16px;border-right:1px solid var(--line);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi b{display:block;font-size:22px;font-weight:500;margin-top:2px}
+.kpi b small{font-size:12px;color:var(--muted);font-weight:400}
+.kpi.ok b{color:var(--good)} .kpi.bad b{color:var(--bad)}
+@media (max-width:640px){.kpi{border-right:0;border-bottom:1px solid var(--line)} .kpi:last-child{border-bottom:0}}
+
+nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--muted);white-space:nowrap;display:flex;gap:8px;align-items:center}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--route)}
+nav.tabs .step{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+nav.tabs button[aria-selected=true] .step{background:var(--route);border-color:var(--route);color:var(--surface)}
+
+.panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel[hidden]{display:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card-head{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.tag{font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.scroll{overflow-x:auto;max-width:100%}
+
+table{border-collapse:collapse;width:100%}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right}
+td input[type=number]{width:64px;text-align:right}
+td input[type=text]{min-width:130px}
+td select{min-width:150px}
+tr.in-trip td:first-child{box-shadow:inset 3px 0 0 var(--route)}
+
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.pill.ok{background:var(--good-bg);color:var(--good)} .pill.late{background:var(--bad-bg);color:var(--bad)}
+.pill.trip{background:var(--route);color:var(--surface)} .pill.next{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.pips{display:inline-flex;gap:2px;vertical-align:middle}
+.pips i{width:6px;height:10px;border-radius:1px;background:var(--line)} .pips i.on{background:var(--blue)}
+
+.meter{height:12px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--route)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface2);min-width:0}
+.chip b{font-family:var(--font-mono);font-weight:500}
+.chip.sel{border-color:var(--route)}
+
+.dp{border-collapse:separate;border-spacing:0;font-size:11px;width:auto}
+.dp th,.dp td{padding:2px 5px;text-align:right;border-bottom:0;min-width:30px;white-space:nowrap}
+.dp thead th{position:sticky;top:0;background:var(--surface);z-index:2}
+.dp tbody th{position:sticky;left:0;background:var(--surface);z-index:1;text-align:left;border-bottom:0}
+.dp td{background:color-mix(in srgb,var(--blue) calc(var(--h) * 38%),transparent)}
+.dp td.pick{outline:2px solid var(--route);outline-offset:-2px;font-weight:600;color:var(--ink)}
+.dp td.end{background:var(--route);color:var(--surface);outline:0}
+.dp-wrap{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+
+.map{width:100%;height:auto;display:block;background:var(--surface2);border-radius:8px;border:1px solid var(--line)}
+.map text{font-family:var(--font-body)}
+.maphead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:10px}
+.maphead input[type=range]{flex:1 1 200px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c);border:1px solid var(--ink)}
+
+.cmp{display:grid;grid-template-columns:minmax(110px,150px) 1fr auto;gap:8px 12px;align-items:center}
+.cmp .bar{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}
+.cmp .bar i{display:block;height:100%;background:var(--blue)}
+.cmp .on .bar i{background:var(--route)}
+
+.err{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;font-weight:500}
+.note{background:var(--warn-bg);border-radius:8px;padding:10px 12px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600;font-family:var(--font-display);padding:2px 0}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--font-body)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{stroke:var(--muted);stroke-width:1}
+footer{color:var(--muted);font-size:12px}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="label">Delivery planner · Gurugram sample data · <span id="engine">Engine: …</span></div>
+      <h1>Mini-Courier Planner</h1>
+      <p>Sort parcels, fill the van, and plan the shortest round trip. Change any parcel or the van capacity and every step recalculates.</p>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Trip settings">
+    <div class="field"><label class="label" for="cap">Van capacity (kg)</label>
+      <div class="row"><input type="range" id="cap-range" min="5" max="100" step="1" aria-label="Van capacity slider"><input type="number" id="cap" min="1" max="200" style="width:76px"></div></div>
+    <div class="field"><label class="label" for="depot">Depot</label><select id="depot"></select></div>
+    <div class="field"><label class="label" for="speed">Average speed (km/h)</label><input type="number" id="speed" min="5" max="120"></div>
+    <div class="field"><label class="label" for="stopmin">Time per stop (min)</label><input type="number" id="stopmin" min="0" max="60"></div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-live="polite"></section>
+
+  <nav class="tabs" role="tablist" aria-label="Planning steps">
+    <button role="tab" id="t-parcels" data-tab="parcels" aria-selected="true"><span class="step">1</span>Parcels</button>
+    <button role="tab" id="t-priority" data-tab="priority" aria-selected="false"><span class="step">2</span>Priority order</button>
+    <button role="tab" id="t-boxfill" data-tab="boxfill" aria-selected="false"><span class="step">3</span>Box filling</button>
+    <button role="tab" id="t-route" data-tab="route" aria-selected="false"><span class="step">4</span>Route</button>
+    <button role="tab" id="t-benchmarks" data-tab="benchmarks" aria-selected="false">Benchmarks</button>
+  </nav>
+
+  <!-- 1. PARCELS -->
+  <section class="panel" id="p-parcels" role="tabpanel" aria-labelledby="t-parcels">
+    <div class="card">
+      <div class="card-head"><h2>Parcels for today</h2><span class="muted small" id="pc-count"></span></div>
+      <div class="scroll"><table id="ptable"><thead><tr><th>ID</th><th>Customer</th><th>Destination</th><th class="n">kg</th><th class="n">Priority 1–5</th><th class="n">Deadline h</th><th class="n">Value</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+        <button id="add" class="primary">Add parcel</button>
+        <button id="reset" class="ghost">Reset to sample data</button>
+        <span class="muted small">Value = 10 × priority + (24 − deadline hours). It is what the box-filling step maximises.</span>
+      </div>
+    </div>
+    <div class="card">
+      <details id="csv-details">
+        <summary>Use your own data (CSV)</summary>
+        <div class="grid2" style="margin-top:12px">
+          <div class="field"><label class="label" for="csv-parcels">parcels.csv</label><textarea id="csv-parcels" spellcheck="false"></textarea>
+            <span class="muted small">parcel_id, customer, destination, weight_kg, priority, deadline_hours</span></div>
+          <div class="field"><label class="label" for="csv-roads">roads.csv (undirected)</label><textarea id="csv-roads" spellcheck="false"></textarea>
+            <span class="muted small">from_node, to_node, distance_km. Every destination and the depot must appear here.</span></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap"><button id="apply-csv" class="primary">Apply data</button><span id="csv-msg" class="small"></span></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 2. PRIORITY -->
+  <section class="panel" id="p-priority" role="tabpanel" aria-labelledby="t-priority" hidden>
+    <div class="card">
+      <div class="card-head"><h2>Delivery priority order</h2><span class="tag" id="tag-sort"></span></div>
+      <p class="muted" style="margin:0 0 12px;max-width:75ch">Merge Sort ranks parcels by earliest deadline first. Equal deadlines go to the higher priority, then the lighter parcel. It is stable, so parcels with identical keys keep their original order, and it takes O(n log n) time in every case.</p>
+      <div class="scroll"><table id="sorted"></table></div>
+    </div>
+  </section>
+
+  <!-- 3. BOX FILLING -->
+  <section class="panel" id="p-boxfill" role="tabpanel" aria-labelledby="t-boxfill" hidden>
+    <div class="card" id="load-card"></div>
+    <div class="grid2" id="trip-lists"></div>
+    <div class="card">
+      <div class="card-head"><h2>Dynamic programming table</h2><span class="tag" id="tag-dp"></span></div>
+      <p class="muted" style="margin:0 0 12px;max-width:75ch">Each cell is the best total value using the first <i>i</i> parcels (rows) with <i>w</i> kg of space (columns). Outlined cells mark where the back-track took a parcel. The orange cell is the final answer.</p>
+      <div class="dp-wrap"><table class="dp" id="dp"></table></div>
+    </div>
+  </section>
+
+  <!-- 4. ROUTE -->
+  <section class="panel" id="p-route" role="tabpanel" aria-labelledby="t-route" hidden>
+    <div id="route-msg"></div>
+    <div id="route-body" class="panel">
+      <div class="card">
+        <div class="card-head"><h2>Delivery route</h2>
+          <div class="field" style="flex-direction:row;align-items:center;gap:8px"><label class="label" for="method">Route method</label>
+            <select id="method" style="width:auto"><option value="nn">Nearest neighbour</option><option value="2opt">Nearest neighbour + 2-opt</option><option value="opt">Optimal (brute force)</option></select></div></div>
+        <svg class="map" id="map" role="img" aria-label="Road network with the delivery route highlighted" viewBox="0 0 900 540"></svg>
+        <div class="maphead">
+          <button id="play">Play route</button>
+          <input type="range" id="legs" min="0" max="1" step="1" aria-label="Show route up to leg">
+          <span class="small mono" id="leg-label"></span>
+        </div>
+        <div class="legend"><span style="--c:var(--depot)">Depot</span><span style="--c:var(--blue)">Delivery stop</span><span style="--c:var(--surface2)">Other location</span></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div class="card-head"><h2>Legs</h2><span class="tag" id="tag-route"></span></div><div class="scroll"><table id="legs-table"></table></div></div>
+        <div class="card"><div class="card-head"><h2>Deadline check</h2><span class="muted small" id="dl-sum"></span></div><div class="scroll"><table id="dl-table"></table></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div class="card-head"><h2>Route quality</h2></div><div class="cmp" id="cmp"></div>
+          <p class="muted small" style="margin:12px 0 0" id="cmp-note"></p></div>
+        <div class="card"><div class="card-head"><h2>Shortest distances between stops</h2><span class="tag" id="tag-dij"></span></div><div class="scroll"><table id="matrix"></table></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BENCHMARKS -->
+  <section class="panel" id="p-benchmarks" role="tabpanel" aria-labelledby="t-benchmarks" hidden>
+    <div class="note">These are the timings recorded by <span class="mono">benchmark.py</span> in the original Python project, not measured in your browser.</div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h2>Sorting</h2><span class="muted small">time vs parcels, log scale</span></div><svg class="chart" id="c-sort" viewBox="0 0 520 300"></svg></div>
+      <div class="card"><div class="card-head"><h2>Knapsack</h2><span class="muted small">time vs parcels</span></div><svg class="chart" id="c-knap" viewBox="0 0 520 300"></svg></div>
+      <div class="card"><div class="card-head"><h2>Dijkstra</h2><span class="muted small">single source, time vs locations, log x</span></div><svg class="chart" id="c-dij" viewBox="0 0 520 300"></svg></div>
+      <div class="card"><div class="card-head"><h2>Route building</h2><span class="muted small">time vs stops, log scale</span></div><svg class="chart" id="c-tsp" viewBox="0 0 520 300"></svg></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><span class="label">Nearest neighbour vs optimal</span><b>1.092×</b></div>
+      <div class="kpi"><span class="label">With 2-opt vs optimal</span><b>1.007×</b></div>
+      <div class="kpi"><span class="label">Greedy knapsack gap</span><b>0 – 1.07%</b></div>
+    </div>
+    <p class="muted small" style="margin:0">Ratios are averages over 15 random 8-stop instances. The greedy knapsack gap is the value it loses against the DP across the tested sizes.</p>
+  </section>
+
+  <footer>DAA Capstone · K.R. Mangalam University · The algorithms here are JavaScript ports of the project's Python modules.</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- sample data (from the project's data/ folder) ---------- */
+const SAMPLE_PARCELS = `parcel_id,customer,destination,weight_kg,priority,deadline_hours
+P01,Aarav Sharma,CyberHub,4,5,3
+P02,Diya Verma,Sector29,3,2,10
+P03,Rohan Mehta,UdyogVihar,6,4,5
+P04,Isha Kapoor,GolfCourseRd,8,3,8
+P05,Kabir Singh,MGRoad,5,5,2
+P06,Meera Nair,SohnaRoad,7,3,12
+P07,Vihaan Gupta,Sector56,9,2,6
+P08,Anaya Joshi,DLFPhase3,2,4,4
+P09,Arjun Malik,PalamVihar,10,1,20
+P10,Sara Khan,BadshahpurVillage,6,3,9
+P11,Dev Chauhan,Manesar,12,2,18
+P12,Tara Bansal,CyberHub,3,3,7
+P13,Yash Rao,MGRoad,4,4,6
+P14,Nisha Pillai,Sector56,5,5,4
+P15,Ishaan Das,DLFPhase3,7,1,15`;
+const SAMPLE_ROADS = `from_node,to_node,distance_km
+Depot,CyberHub,4.2
+Depot,Sector29,3.1
+Depot,GolfCourseRd,5.0
+Sector29,CyberHub,2.4
+Sector29,MGRoad,3.6
+CyberHub,UdyogVihar,3.0
+CyberHub,DLFPhase3,2.2
+UdyogVihar,DLFPhase3,2.8
+UdyogVihar,Manesar,12.5
+GolfCourseRd,SohnaRoad,6.5
+GolfCourseRd,MGRoad,2.9
+MGRoad,SohnaRoad,5.2
+MGRoad,Sector56,4.1
+SohnaRoad,Sector56,3.3
+SohnaRoad,BadshahpurVillage,4.8
+Sector56,DLFPhase3,6.0
+Sector56,BadshahpurVillage,3.9
+DLFPhase3,PalamVihar,7.4
+PalamVihar,Manesar,9.1
+PalamVihar,Sector29,8.0
+BadshahpurVillage,Manesar,14.0`;
+
+/* ---------- algorithms (ports of sorting.py, knapsack.py, graph.py, tsp.py) ---------- */
+const INF = Infinity;
+const parcelValue = p => 10 * p.priority + Math.max(0, 24 - p.deadline);
+const sortKey = p => [p.deadline, -p.priority, p.weight];
+function keyLE(a, b){ for (let i=0;i<a.length;i++){ if(a[i]<b[i]) return true; if(a[i]>b[i]) return false; } return true; }
+function mergeSort(items){
+  if (items.length <= 1) return items.slice();
+  const mid = items.length >> 1, l = mergeSort(items.slice(0, mid)), r = mergeSort(items.slice(mid));
+  const out = []; let i = 0, j = 0;
+  while (i < l.length && j < r.length) out.push(keyLE(sortKey(l[i]), sortKey(r[j])) ? l[i++] : r[j++]);
+  return out.concat(l.slice(i), r.slice(j));
+}
+function knapsack(parcels, cap){
+  const n = parcels.length, dp = Array.from({length:n+1}, () => new Array(cap+1).fill(0));
+  for (let i=1;i<=n;i++){
+    const wt = parcels[i-1].weight, val = parcelValue(parcels[i-1]);
+    for (let w=0; w<=cap; w++){
+      dp[i][w] = dp[i-1][w];
+      if (wt <= w && dp[i-1][w-wt] + val > dp[i][w]) dp[i][w] = dp[i-1][w-wt] + val;
+    }
+  }
+  const chosen = [], picks = new Set(); let w = cap;
+  for (let i=n;i>0;i--) if (dp[i][w] !== dp[i-1][w]) { chosen.push(parcels[i-1]); picks.add(i+","+w); w -= parcels[i-1].weight; }
+  chosen.reverse();
+  return {best: dp[n][cap], chosen, dp, picks};
+}
+function greedy(parcels, cap){
+  let tv = 0, tw = 0;
+  [...parcels].sort((a,b) => parcelValue(b)/b.weight - parcelValue(a)/a.weight).forEach(p => { if (tw + p.weight <= cap){ tw += p.weight; tv += parcelValue(p); } });
+  return tv;
+}
+function buildGraph(edges){
+  const g = {};
+  edges.forEach(([u,v,w]) => { (g[u] ||= []).push([v,w]); (g[v] ||= []).push([u,w]); });
+  return g;
+}
+class Heap{ // binary min-heap of [priority, node]
+  constructor(){ this.a = []; }
+  push(x){ const a=this.a; a.push(x); let i=a.length-1; while(i>0){ const p=(i-1)>>1; if(a[p][0]<=a[i][0]) break; [a[p],a[i]]=[a[i],a[p]]; i=p; } }
+  pop(){ const a=this.a, top=a[0], last=a.pop(); if(a.length){ a[0]=last; let i=0; for(;;){ let l=2*i+1, r=l+1, m=i; if(l<a.length&&a[l][0]<a[m][0]) m=l; if(r<a.length&&a[r][0]<a[m][0]) m=r; if(m===i) break; [a[m],a[i]]=[a[i],a[m]]; i=m; } } return top; }
+  get size(){ return this.a.length; }
+}
+function dijkstra(g, src){
+  const dist = {}, prev = {};
+  for (const k in g){ dist[k] = INF; prev[k] = null; }
+  dist[src] = 0; const h = new Heap(); h.push([0, src]);
+  while (h.size){ const [d,u] = h.pop(); if (d > dist[u]) continue;
+    for (const [v,w] of g[u]){ const nd = d + w; if (nd < dist[v]){ dist[v] = nd; prev[v] = u; h.push([nd, v]); } } }
+  return {dist, prev};
+}
+function getPath(prev, src, tgt){ const p=[]; let n=tgt; while(n!==null){ p.push(n); n=prev[n]; } p.reverse(); return p[0]===src ? p : []; }
+function distMatrix(g, stops){
+  const matrix = {}, prevs = {};
+  stops.forEach(s => { const {dist, prev} = dijkstra(g, s); matrix[s] = {}; stops.forEach(t => matrix[s][t] = dist[t]); prevs[s] = prev; });
+  return {matrix, prevs};
+}
+const routeLen = (m, r) => { let s=0; for(let i=0;i<r.length-1;i++) s += m[r[i]][r[i+1]]; return s; };
+function nearestNeighbour(m, depot){
+  const un = new Set(Object.keys(m).filter(s => s !== depot)), route = [depot]; let cur = depot;
+  while (un.size){ let nxt = null; for (const s of un) if (nxt === null || m[cur][s] < m[cur][nxt] || (m[cur][s] === m[cur][nxt] && s < nxt)) nxt = s;
+    route.push(nxt); un.delete(nxt); cur = nxt; }
+  route.push(depot); return {route, length: routeLen(m, route)};
+}
+function twoOpt(m, route){
+  let best = route.slice(), bl = routeLen(m, best), improved = true;
+  while (improved){ improved = false;
+    for (let i=1;i<best.length-2;i++) for (let j=i+1;j<best.length-1;j++){
+      const cand = best.slice(0,i).concat(best.slice(i,j+1).reverse(), best.slice(j+1)), cl = routeLen(m, cand);
+      if (cl < bl - 1e-9){ best = cand; bl = cl; improved = true; } } }
+  return {route: best, length: bl};
+}
+function bruteForce(m, depot){
+  const stops = Object.keys(m).filter(s => s !== depot); let bestL = INF, bestR = null;
+  (function rec(path, rest, len){
+    if (len >= bestL) return;
+    if (!rest.length){ const t = len + m[path[path.length-1]][depot]; if (t < bestL){ bestL = t; bestR = [depot, ...path.slice(1), depot]; } return; }
+    rest.forEach((s, i) => rec([...path, s], rest.filter((_, k) => k !== i), len + m[path[path.length-1]][s]));
+  })([depot], stops, 0);
+  return {route: bestR, length: bestL};
+}
+
+/* ---------- state ---------- */
+const S = {parcels: [], edges: [], depot: "Depot", cap: 30, speed: 30, stopMin: 5, method: "nn", legShow: 0};
+let R = null, timer = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f1 = x => x.toFixed(1);
+
+function parseCSV(text){ return text.trim().split(/\r?\n/).map(l => l.split(",").map(c => c.trim())).filter(r => r.length > 1 || r[0]); }
+function loadParcels(text){
+  const rows = parseCSV(text); rows.shift();
+  return rows.map((r, i) => {
+    if (r.length < 6) throw new Error(`Parcels row ${i+2} needs 6 columns.`);
+    const p = {id: r[0], customer: r[1], destination: r[2], weight: parseInt(r[3],10), priority: parseInt(r[4],10), deadline: parseInt(r[5],10)};
+    if (!(p.weight > 0) || !(p.priority >= 1 && p.priority <= 5) || !(p.deadline >= 0)) throw new Error(`Parcels row ${i+2}: weight must be above 0, priority 1–5, deadline 0 or more.`);
+    return p;
+  });
+}
+function loadRoads(text){
+  const rows = parseCSV(text); rows.shift();
+  return rows.map((r, i) => { const w = parseFloat(r[2]); if (r.length < 3 || !(w >= 0)) throw new Error(`Roads row ${i+2} needs two places and a distance of 0 or more.`); return [r[0], r[1], w]; });
+}
+function toCSV(head, rows){ return head + "\n" + rows.join("\n"); }
+
+/* ---------- compute ----------
+   engineLocal() runs the JS ports in the browser; the server (server.py) runs the real Python modules.
+   Both return the same "core" shape, and assemble() turns it into everything the panels draw. */
+function engineLocal(){
+  const g = buildGraph(S.edges), c = {errors: []};
+  let t = performance.now();
+  const ordered = mergeSort(S.parcels.map((p, i) => Object.assign({}, p, {_i: i}))); c.tSort = performance.now() - t;
+  t = performance.now(); const k = knapsack(ordered, S.cap); c.tKnap = performance.now() - t;
+  c.orderedIdx = ordered.map(p => p._i); c.chosenIdx = k.chosen.map(p => p._i); c.dp = k.dp; c.picks = [...k.picks]; c.best = k.best; c.greedy = greedy(S.parcels, S.cap);
+  if (!g[S.depot]) c.errors.push(`The depot “${S.depot}” is not in the road network.`);
+  k.chosen.forEach(p => { if (!g[p.destination]) c.errors.push(`${p.id}: destination “${p.destination}” is not in the road network.`); });
+  if (c.errors.length || !k.chosen.length) return c;
+  const stops = [S.depot, ...[...new Set(k.chosen.map(p => p.destination))].filter(d => d !== S.depot).sort()];
+  t = performance.now(); const dm = distMatrix(g, stops); c.tDij = performance.now() - t;
+  for (const a of stops) for (const b of stops) if (dm.matrix[a][b] === INF) c.errors.push(`No road connects ${a} and ${b}.`);
+  if (c.errors.length) return c;
+  c.stops = stops; c.matrix = dm.matrix; c.paths = {};
+  stops.forEach(a => stops.forEach(b => { if (a !== b) c.paths[a + "|" + b] = getPath(dm.prevs[a], a, b); }));
+  c.nn = nearestNeighbour(dm.matrix, S.depot); c.opt2 = twoOpt(dm.matrix, c.nn.route);
+  c.brute = stops.length - 1 <= 9 ? bruteForce(dm.matrix, S.depot) : null;
+  return c;
+}
+let remoteOK = null, seq = 0;
+async function getCore(){
+  if (remoteOK !== false && /^https?:$/.test(location.protocol)){
+    try {
+      const r = await fetch("/api/plan", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({parcels: S.parcels, roads: S.edges, capacity: S.cap, depot: S.depot})});
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const c = await r.json(); remoteOK = true; c.engine = "python"; return c;
+    } catch (e) { remoteOK = false; }
+  }
+  const c = engineLocal(); c.engine = "browser"; return c;
+}
+function assemble(c){
+  const R0 = Object.assign({}, c, {g: buildGraph(S.edges)});
+  R0.ordered = c.orderedIdx.map(i => S.parcels[i]); R0.chosen = c.chosenIdx.map(i => S.parcels[i]);
+  R0.picks = new Set(c.picks);
+  R0.left = R0.ordered.filter(p => !R0.chosen.includes(p));
+  R0.load = R0.chosen.reduce((s,p) => s + p.weight, 0);
+  if (c.errors.length || !R0.chosen.length || !c.stops) return R0;
+  const m = c.matrix;
+  R0.pick = S.method === "opt" && c.brute ? c.brute : S.method === "2opt" ? c.opt2 : c.nn;
+  const route = R0.route = R0.pick.route; R0.legs = [];
+  let clock = 0; const eta = {};
+  for (let i=0;i<route.length-1;i++){
+    const a = route[i], b = route[i+1], d = m[a][b];
+    clock += d / S.speed * 60;
+    if (!(b in eta)) eta[b] = clock / 60;
+    R0.legs.push({a, b, d, eta: clock / 60, path: c.paths[a + "|" + b], drops: R0.chosen.filter(p => p.destination === b && b !== S.depot).map(p => p.id)});
+    clock += S.stopMin;
+  }
+  R0.eta = eta; R0.onTime = R0.chosen.filter(p => eta[p.destination] <= p.deadline).length;
+  return R0;
+}
+
+/* ---------- map layout: deterministic force-directed ---------- */
+const layoutCache = {};
+function layout(g){
+  const nodes = Object.keys(g).sort(), key = nodes.join("|") + Object.values(g).reduce((s,e) => s + e.length, 0);
+  if (layoutCache[key]) return layoutCache[key];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pos = {}, n = nodes.length;
+  nodes.forEach((k,i) => { const a = 2*Math.PI*i/n; pos[k] = {x: Math.cos(a)*200 + rnd()*20, y: Math.sin(a)*140 + rnd()*20}; });
+  const edges = []; nodes.forEach(u => g[u].forEach(([v,w]) => { if (u < v) edges.push([u,v,w]); }));
+  for (let it=0; it<500; it++){
+    const cool = 1 - it/500, F = {}; nodes.forEach(k => F[k] = {x:0,y:0});
+    for (let i=0;i<n;i++) for (let j=i+1;j<n;j++){
+      const a = nodes[i], b = nodes[j]; let dx = pos[a].x-pos[b].x, dy = pos[a].y-pos[b].y, d2 = dx*dx+dy*dy+1, d = Math.sqrt(d2), f = 9000/d2;
+      F[a].x += dx/d*f; F[a].y += dy/d*f; F[b].x -= dx/d*f; F[b].y -= dy/d*f; }
+    edges.forEach(([u,v,w]) => { const dx = pos[v].x-pos[u].x, dy = pos[v].y-pos[u].y, d = Math.sqrt(dx*dx+dy*dy)+.01, f = 0.06*(d - w*26);
+      F[u].x += dx/d*f; F[u].y += dy/d*f; F[v].x -= dx/d*f; F[v].y -= dy/d*f; });
+    nodes.forEach(k => { pos[k].x += Math.max(-12, Math.min(12, F[k].x))*cool; pos[k].y += Math.max(-12, Math.min(12, F[k].y))*cool; });
+  }
+  // rotate so the longest spread runs left to right (principal axis)
+  const cx = nodes.reduce((a,k) => a + pos[k].x, 0)/n, cy = nodes.reduce((a,k) => a + pos[k].y, 0)/n;
+  let sxx = 0, syy = 0, sxy = 0; nodes.forEach(k => { const dx = pos[k].x-cx, dy = pos[k].y-cy; sxx += dx*dx; syy += dy*dy; sxy += dx*dy; });
+  const th = -0.5*Math.atan2(2*sxy, sxx-syy), co = Math.cos(th), si = Math.sin(th);
+  nodes.forEach(k => { const dx = pos[k].x-cx, dy = pos[k].y-cy; pos[k] = {x: dx*co - dy*si, y: dx*si + dy*co}; });
+  const xs = nodes.map(k => pos[k].x), ys = nodes.map(k => pos[k].y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = 780 / Math.max(x1-x0, 1), sy = 410 / Math.max(y1-y0, 1), s = Math.min(sx, sy);
+  const ox = 450 - (x0+x1)/2*s, oy = 270 - (y0+y1)/2*s, out = {};
+  nodes.forEach(k => out[k] = {x: pos[k].x*s + ox, y: pos[k].y*s + oy});
+  return layoutCache[key] = out;
+}
+
+/* ---------- rendering ---------- */
+function renderKPIs(){
+  const tot = R.chosen.reduce((s,p) => s + parcelValue(p), 0), hasRoute = !!R.route;
+  const kp = (label, val, sub, cls="") => `<div class="kpi ${cls}"><span class="label">${label}</span><b>${val}${sub ? ` <small>${sub}</small>` : ""}</b></div>`;
+  $("kpis").innerHTML =
+    kp("Parcels on this trip", R.chosen.length, `of ${S.parcels.length}`) +
+    kp("Load", R.load, `/ ${S.cap} kg`) +
+    kp("Trip value", R.best, "max possible") +
+    kp("Route length", hasRoute ? f1(R.pick.length) : "–", hasRoute ? "km" : "") +
+    kp("Deadlines met", hasRoute ? `${R.onTime}/${R.chosen.length}` : "–", "", hasRoute ? (R.onTime === R.chosen.length ? "ok" : "bad") : "");
+}
+function renderPriority(){
+  $("tag-sort").textContent = `Merge Sort · O(n log n) · ${R.tSort.toFixed(3)} ms`;
+  const inTrip = new Set(R.chosen.map(p => p.id));
+  $("sorted").innerHTML = `<thead><tr><th class="n">#</th><th>ID</th><th>Customer</th><th>Destination</th><th class="n">Deadline h</th><th>Priority</th><th class="n">kg</th><th class="n">Value</th><th>This trip</th></tr></thead><tbody>` +
+    R.ordered.map((p,i) => `<tr class="${inTrip.has(p.id) ? "in-trip" : ""}"><td class="n mono">${i+1}</td><td class="mono">${esc(p.id)}</td><td>${esc(p.customer)}</td><td>${esc(p.destination)}</td><td class="n mono">${p.deadline}</td>
+      <td><span class="pips" title="Priority ${p.priority}">${[1,2,3,4,5].map(k => `<i class="${k <= p.priority ? "on" : ""}"></i>`).join("")}</span></td><td class="n mono">${p.weight}</td><td class="n mono">${parcelValue(p)}</td>
+      <td><span class="pill ${inTrip.has(p.id) ? "trip" : "next"}">${inTrip.has(p.id) ? "Loaded" : "Next trip"}</span></td></tr>`).join("") + "</tbody>";
+}
+function renderKnap(){
+  const pct = Math.min(100, R.load / S.cap * 100), gap = R.best ? (R.best - R.greedy) / R.best * 100 : 0;
+  $("load-card").innerHTML = `<div class="card-head"><h2>Van load</h2><span class="tag">0/1 Knapsack DP · O(n·W) · ${R.tKnap.toFixed(3)} ms</span></div>
+    <div class="meter" role="img" aria-label="Load ${R.load} of ${S.cap} kg"><i style="width:${pct}%"></i></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:10px"><span><b class="mono">${R.load}</b> / ${S.cap} kg loaded</span><span>Total value <b class="mono">${R.best}</b>, proven optimal by the table below</span>
+    <span class="muted">A greedy value-per-kg pick would reach ${R.greedy}${gap > 0 ? ` (${gap.toFixed(1)}% less)` : " (same here)"}.</span></div>`;
+  const chip = (p, sel) => `<div class="chip ${sel ? "sel" : ""}"><b>${esc(p.id)}</b> ${esc(p.destination)}<div class="muted small">${p.weight} kg · value ${parcelValue(p)} · due ${p.deadline} h</div></div>`;
+  $("trip-lists").innerHTML = `<div class="card"><div class="card-head"><h2>Loaded on this trip</h2><span class="muted small">${R.chosen.length} parcels</span></div><div class="chips">${R.chosen.map(p => chip(p, true)).join("") || '<span class="muted">Nothing fits in this van.</span>'}</div></div>
+    <div class="card"><div class="card-head"><h2>Left for the next trip</h2><span class="muted small">${R.left.length} parcels</span></div><div class="chips">${R.left.map(p => chip(p, false)).join("") || '<span class="muted">Nothing left.</span>'}</div></div>`;
+  $("tag-dp").textContent = `${R.ordered.length + 1} × ${S.cap + 1} cells`;
+  const max = Math.max(1, R.best), cols = Array.from({length: S.cap + 1}, (_, w) => w);
+  $("dp").innerHTML = `<thead><tr><th>kg →</th>${cols.map(w => `<th>${w}</th>`).join("")}</tr></thead><tbody>` +
+    R.dp.map((row, i) => `<tr><th>${i === 0 ? "none" : esc(R.ordered[i-1].id)}</th>${row.map((v, w) => {
+      const end = i === R.ordered.length && w === S.cap, pick = R.picks.has(i + "," + w);
+      return `<td class="${end ? "end" : pick ? "pick" : ""}" style="--h:${(v/max).toFixed(2)}">${v}</td>`; }).join("")}</tr>`).join("") + "</tbody>";
+}
+function renderRoute(){
+  const msg = $("route-msg"), body = $("route-body");
+  if (R.errors.length){ msg.innerHTML = `<div class="err">${R.errors.map(esc).join("<br>")}</div>`; body.hidden = true; return; }
+  if (!R.chosen.length){ msg.innerHTML = `<div class="card empty">No parcels fit in the van, so there is no route to plan. Raise the capacity or lower a parcel weight.</div>`; body.hidden = true; return; }
+  msg.innerHTML = ""; body.hidden = false;
+  $("method").value = S.method; $("method").querySelector('option[value="opt"]').disabled = !R.brute;
+  const nLegs = R.legs.length; if (S.legShow > nLegs || S.legShow === 0 && !timer) S.legShow = nLegs;
+  $("legs").max = nLegs; $("legs").value = S.legShow;
+  drawMap();
+  $("tag-route").textContent = `${f1(R.pick.length)} km · ${S.speed} km/h + ${S.stopMin} min per stop`;
+  $("legs-table").innerHTML = `<thead><tr><th class="n">#</th><th>From → To</th><th class="n">km</th><th class="n">Arrive (h)</th><th>Drops</th></tr></thead><tbody>` +
+    R.legs.map((l,i) => `<tr><td class="n mono">${i+1}</td><td>${esc(l.a)} → ${esc(l.b)}${l.path.length > 2 ? `<div class="muted small">via ${l.path.slice(1,-1).map(esc).join(", ")}</div>` : ""}</td><td class="n mono">${f1(l.d)}</td><td class="n mono">${l.eta.toFixed(2)}</td><td class="mono small">${l.drops.join(", ") || "–"}</td></tr>`).join("") + "</tbody>";
+  const rows = R.chosen.map(p => { const e = R.eta[p.destination], ok = e <= p.deadline; return `<tr><td class="mono">${esc(p.id)}</td><td>${esc(p.destination)}</td><td class="n mono">${e.toFixed(2)}</td><td class="n mono">${p.deadline}</td><td class="n mono">${(p.deadline - e).toFixed(2)}</td><td><span class="pill ${ok ? "ok" : "late"}">${ok ? "On time" : "Late"}</span></td></tr>`; });
+  $("dl-table").innerHTML = `<thead><tr><th>Parcel</th><th>Stop</th><th class="n">ETA h</th><th class="n">Due h</th><th class="n">Slack h</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  $("dl-sum").textContent = `${R.onTime} of ${R.chosen.length} on time`;
+  const items = [["Nearest neighbour", R.nn.length, "nn"], ["Plus 2-opt", R.opt2.length, "2opt"]]; if (R.brute) items.push(["Optimal", R.brute.length, "opt"]);
+  const mx = Math.max(...items.map(i => i[1])), base = R.brute ? R.brute.length : R.opt2.length;
+  $("cmp").innerHTML = items.map(([n, v, k]) => `<span class="${S.method === k ? "on" : ""}">${n}</span><span class="bar ${S.method === k ? "on" : ""}" style="display:block"><i style="width:${v/mx*100}%;${S.method === k ? "background:var(--route)" : ""}"></i></span><span class="mono">${f1(v)} km <span class="muted">${v > base + 1e-9 ? "+" + ((v/base-1)*100).toFixed(1) + "%" : ""}</span></span>`).join("");
+  $("cmp-note").textContent = R.brute ? "Nearest neighbour is fast but not exact. 2-opt swaps stop order to shorten it. The optimal route is found by trying every order, which is only practical up to 9 stops." : "More than 9 stops, so the exact optimum is skipped.";
+  $("tag-dij").textContent = `Dijkstra × ${R.stops.length} · ${R.tDij.toFixed(3)} ms`;
+  $("matrix").innerHTML = `<thead><tr><th></th>${R.stops.map(s => `<th class="n">${esc(s)}</th>`).join("")}</tr></thead><tbody>` +
+    R.stops.map(a => `<tr><th style="text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink)">${esc(a)}</th>${R.stops.map(b => `<td class="n mono">${f1(R.matrix[a][b])}</td>`).join("")}</tr>`).join("") + "</tbody>";
+}
+function drawMap(){
+  const g = R.g, pos = layout(g), svg = $("map"), nodes = Object.keys(g), drawn = new Set(); let s = "";
+  s += `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--route)"/></marker></defs>`;
+  nodes.forEach(u => g[u].forEach(([v,w]) => { const k = [u,v].sort().join("|"); if (drawn.has(k)) return; drawn.add(k);
+    const a = pos[u], b = pos[v]; s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--line)" stroke-width="1.5"/>`; }));
+  drawn.clear();
+  nodes.forEach(u => g[u].forEach(([v,w]) => { const k = [u,v].sort().join("|"); if (drawn.has(k)) return; drawn.add(k);
+    const a = pos[u], b = pos[v], mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    s += `<text x="${mx}" y="${my+3}" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="var(--surface2)" stroke-width="4" paint-order="stroke">${w}</text>`; }));
+  R.legs.forEach((l, li) => { if (li >= S.legShow) return;
+    for (let i=0;i<l.path.length-1;i++){
+      const a = pos[l.path[i]], b = pos[l.path[i+1]], dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy) || 1, nx = -dy/d*11, ny = dx/d*11;
+      const sh = 17, x1 = a.x + dx/d*sh, y1 = a.y + dy/d*sh, x2 = b.x - dx/d*(sh+3), y2 = b.y - dy/d*(sh+3);
+      s += `<path d="M${x1} ${y1} Q${(a.x+b.x)/2+nx} ${(a.y+b.y)/2+ny} ${x2} ${y2}" fill="none" stroke="var(--route)" stroke-width="3" stroke-linecap="round" marker-end="url(#arr)" opacity="${li === S.legShow-1 ? 1 : .75}"/>`; } });
+  const order = {}; R.route.slice(0,-1).forEach((n,i) => { if (!(n in order)) order[n] = i; });
+  nodes.forEach(n => {
+    const p = pos[n], isDepot = n === S.depot, isStop = R.stops.includes(n), r = isDepot || isStop ? 15 : 10;
+    const fill = isDepot ? "var(--depot)" : isStop ? "var(--blue)" : "var(--surface2)", drops = R.chosen.filter(x => x.destination === n).map(x => x.id).join(", ");
+    s += `<g><title>${esc(n)}${drops ? " · drops " + esc(drops) : ""}</title><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    if (isStop && !isDepot) s += `<text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--surface)">${order[n]}</text>`;
+    if (isDepot) s += `<text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#121C26">D</text>`;
+    s += `<text x="${p.x}" y="${p.y+r+14}" text-anchor="middle" font-size="12" fill="var(--ink)" stroke="var(--surface2)" stroke-width="4" paint-order="stroke">${esc(n)}</text></g>`;
+  });
+  svg.innerHTML = s;
+  const l = R.legs[S.legShow-1];
+  $("leg-label").textContent = S.legShow === 0 ? "Start at " + S.depot : `Leg ${S.legShow}/${R.legs.length}: ${l.a} → ${l.b} · ${f1(l.d)} km`;
+}
+async function update(skipTable){
+  const my = ++seq, core = await getCore(); if (my !== seq) return;
+  R = assemble(core); $("engine").textContent = core.engine === "python" ? "Engine: Python server" : "Engine: browser (server not running)"; renderKPIs(); renderPriority(); renderKnap(); renderRoute();
+  $("pc-count").textContent = `${S.parcels.length} parcels · ${R.chosen.length} fit in ${S.cap} kg`;
+  if (!skipTable) renderTable(); else refreshValues();
+  const ae = document.activeElement && document.activeElement.id;
+  if (ae !== "csv-parcels" && ae !== "csv-roads"){ $("csv-parcels").value = toCSV("parcel_id,customer,destination,weight_kg,priority,deadline_hours", S.parcels.map(p => [p.id,p.customer,p.destination,p.weight,p.priority,p.deadline].join(","))); $("csv-roads").value = toCSV("from_node,to_node,distance_km", S.edges.map(e => e.join(","))); }
+}
+
+/* ---------- parcels table ---------- */
+function nodeNames(){ return [...new Set(S.edges.flat().filter(x => typeof x === "string"))].sort(); }
+function renderTable(){
+  const names = nodeNames();
+  $("ptable").tBodies[0].innerHTML = S.parcels.map((p, i) => {
+    const opts = (names.includes(p.destination) ? names : [p.destination, ...names]).filter(n => n !== S.depot || n === p.destination).map(n => `<option ${n === p.destination ? "selected" : ""}>${esc(n)}</option>`).join("");
+    return `<tr data-i="${i}"><td class="mono">${esc(p.id)}</td><td><input type="text" id="f-${esc(p.id)}-customer" data-f="customer" value="${esc(p.customer)}" aria-label="Customer for ${esc(p.id)}"></td>
+    <td><select id="f-${esc(p.id)}-destination" data-f="destination" aria-label="Destination for ${esc(p.id)}">${opts}</select></td>
+    <td class="n"><input type="number" id="f-${esc(p.id)}-weight" data-f="weight" min="1" value="${p.weight}" aria-label="Weight of ${esc(p.id)}"></td>
+    <td class="n"><input type="number" id="f-${esc(p.id)}-priority" data-f="priority" min="1" max="5" value="${p.priority}" aria-label="Priority of ${esc(p.id)}"></td>
+    <td class="n"><input type="number" id="f-${esc(p.id)}-deadline" data-f="deadline" min="0" max="48" value="${p.deadline}" aria-label="Deadline of ${esc(p.id)}"></td>
+    <td class="n mono" data-v>${parcelValue(p)}</td><td><button class="ghost" data-del aria-label="Remove ${esc(p.id)}">Remove</button></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">No parcels yet. Add one to start planning.</td></tr>`;
+}
+function refreshValues(){ [...$("ptable").tBodies[0].rows].forEach((tr, i) => { const c = tr.querySelector("[data-v]"); if (c && S.parcels[i]) c.textContent = parcelValue(S.parcels[i]); }); }
+$("ptable").addEventListener("input", e => {
+  const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return;
+  const p = S.parcels[+tr.dataset.i], v = e.target.value;
+  if (f === "customer" || f === "destination") p[f] = v;
+  else { const n = parseInt(v, 10); if (isNaN(n)) return; p[f] = f === "priority" ? Math.min(5, Math.max(1, n)) : f === "weight" ? Math.max(1, n) : Math.max(0, n); }
+  update(true);
+});
+$("ptable").addEventListener("click", e => { if (e.target.matches("[data-del]")){ S.parcels.splice(+e.target.closest("tr").dataset.i, 1); update(false); } });
+$("add").addEventListener("click", () => {
+  const n = Math.max(0, ...S.parcels.map(p => parseInt(p.id.replace(/\D/g, ""), 10) || 0)) + 1, dest = nodeNames().find(x => x !== S.depot) || "";
+  S.parcels.push({id: "P" + String(n).padStart(2, "0"), customer: "New customer", destination: dest, weight: 5, priority: 3, deadline: 8}); update(false);
+});
+function resetSample(){ S.parcels = loadParcels(SAMPLE_PARCELS); S.edges = loadRoads(SAMPLE_ROADS); S.depot = "Depot"; fillDepot(); update(false); }
+$("reset").addEventListener("click", resetSample);
+$("apply-csv").addEventListener("click", () => {
+  const msg = $("csv-msg");
+  try { const p = loadParcels($("csv-parcels").value), e = loadRoads($("csv-roads").value);
+    if (!e.length) throw new Error("The roads file has no roads."); S.parcels = p; S.edges = e;
+    if (!buildGraph(e)[S.depot]) S.depot = e[0][0]; fillDepot(); update(false); msg.textContent = `Loaded ${p.length} parcels and ${e.length} roads.`; msg.style.color = "var(--good)"; }
+  catch (err) { msg.textContent = err.message; msg.style.color = "var(--bad)"; }
+});
+
+/* ---------- controls ---------- */
+function fillDepot(){ $("depot").innerHTML = nodeNames().map(n => `<option ${n === S.depot ? "selected" : ""}>${esc(n)}</option>`).join(""); }
+function setCap(v){ S.cap = Math.max(1, Math.min(200, v)); $("cap").value = S.cap; $("cap-range").value = Math.min(100, S.cap); }
+$("cap").addEventListener("input", e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)){ S.cap = Math.max(1, Math.min(200, v)); $("cap-range").value = Math.min(100, S.cap); S.legShow = 0; update(true); } });
+$("cap-range").addEventListener("input", e => { setCap(+e.target.value); S.legShow = 0; update(true); });
+$("depot").addEventListener("change", e => { S.depot = e.target.value; S.legShow = 0; update(false); });
+$("speed").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0){ S.speed = v; update(true); } });
+$("stopmin").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 0){ S.stopMin = v; update(true); } });
+$("method").addEventListener("change", e => { S.method = e.target.value; S.legShow = 0; update(true); });
+$("legs").addEventListener("input", e => { stopPlay(); S.legShow = +e.target.value; if (R.route) drawMap(); });
+function stopPlay(){ clearInterval(timer); timer = null; $("play").textContent = "Play route"; }
+$("play").addEventListener("click", () => {
+  if (timer){ stopPlay(); return; }
+  if (!R.legs) return; if (S.legShow >= R.legs.length) S.legShow = 0;
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { S.legShow++; $("legs").value = S.legShow; drawMap(); if (S.legShow >= R.legs.length) stopPlay(); }, 800);
+});
+
+/* ---------- tabs ---------- */
+const TABS = ["parcels", "priority", "boxfill", "route", "benchmarks"];
+function showTab(name){
+  if (!TABS.includes(name)) name = "parcels";
+  TABS.forEach(t => { $("p-" + t).hidden = t !== name; $("t-" + t).setAttribute("aria-selected", t === name); });
+  if (name !== "route") stopPlay();
+}
+document.querySelector("nav.tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b){ showTab(b.dataset.tab); try { history.replaceState(null, "", "#" + b.dataset.tab); } catch (_) {} } });
+addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+
+/* ---------- benchmark charts (data from outputs/benchmark_results.csv) ---------- */
+const BENCH = {
+  sort: [["Merge sort","var(--blue)",[[100,.1873],[500,1.2164],[1000,2.6295],[2000,5.8954],[4000,22.2679]]],["Quick sort","var(--teal)",[[100,.3177],[500,1.9916],[1000,4.211],[2000,9.0131],[4000,28.092]]],["Insertion sort","var(--route)",[[100,.3457],[500,8.2704],[1000,36.7556],[2000,209.782],[4000,818.3865]]]],
+  knap: [["DP full table","var(--blue)",[[20,.2499],[50,.4722],[100,1.0639],[200,1.7212],[400,3.8996],[800,9.1051]]],["DP 1-D array","var(--teal)",[[20,.2093],[50,.7638],[100,1.1462],[200,2.1976],[400,4.3716],[800,9.3537]]],["Greedy","var(--route)",[[20,.0044],[50,.0083],[100,.0149],[200,.031],[400,.0645],[800,.173]]]],
+  dij: [["Dijkstra","var(--blue)",[[50,.0482],[100,.1087],[200,.2657],[400,.5671],[800,1.6077],[1600,3.1369]]]],
+  tsp: [["Distance matrix","var(--teal)",[[5,1.4508],[10,2.7498],[20,5.498],[40,10.7725],[80,26.6592]]],["2-opt","var(--route)",[[5,.0289],[10,.2769],[20,1.2608],[40,15.8129],[80,168.1838]]],["Nearest neighbour","var(--blue)",[[5,.0042],[10,.0098],[20,.0309],[40,.1104],[80,.4061]]]]
+};
+function niceTicks(lo, hi, n){ const step0 = (hi-lo)/n, mag = Math.pow(10, Math.floor(Math.log10(step0))), st = [1,2,5,10].map(m => m*mag).find(s => s >= step0), out = []; for (let v = Math.ceil(lo/st)*st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out; }
+function lineChart(id, series, o){
+  const W = 520, H = 300, L = 52, Rm = 96, T = 14, B = 38, all = series.flatMap(s => s[2]), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const tx = o.logX ? Math.log10 : (v => v), ty = o.logY ? Math.log10 : (v => v);
+  const x0 = tx(Math.min(...xs)), x1 = tx(Math.max(...xs));
+  let yLo = o.logY ? Math.floor(Math.log10(Math.min(...ys))) : 0, yHi = o.logY ? Math.ceil(Math.log10(Math.max(...ys))) : Math.max(...ys) * 1.05;
+  const X = v => L + (tx(v) - x0) / (x1 - x0) * (W - L - Rm), Y = v => T + (1 - (ty(v) - yLo) / (yHi - yLo)) * (H - T - B);
+  let s = "";
+  const yt = o.logY ? Array.from({length: yHi - yLo + 1}, (_, i) => Math.pow(10, yLo + i)) : niceTicks(0, yHi, 4);
+  yt.forEach(v => s += `<line class="grid" x1="${L}" x2="${W-Rm}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v >= 1 ? v : v}</text>`);
+  [...new Set(xs)].filter((_, i, a) => a.length <= 6 || i % 2 === 0 || i === a.length - 1).forEach(v => s += `<text x="${X(v)}" y="${H-B+16}" text-anchor="middle">${v}</text>`);
+  s += `<line class="axis" x1="${L}" x2="${W-Rm}" y1="${H-B}" y2="${H-B}"/><text x="${(L+W-Rm)/2}" y="${H-4}" text-anchor="middle">${o.xl}</text><text x="12" y="${(T+H-B)/2}" text-anchor="middle" transform="rotate(-90 12 ${(T+H-B)/2})">ms</text>`;
+  const ends = series.map(([n,c,pts]) => ({n, c, y: Y(pts[pts.length-1][1])})).sort((a,b) => a.y - b.y);
+  for (let i=1;i<ends.length;i++) if (ends[i].y - ends[i-1].y < 14) ends[i].y = ends[i-1].y + 14;
+  series.forEach(([n,c,pts]) => { s += `<polyline fill="none" stroke="${c}" stroke-width="2" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>` + pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="${c}"><title>${n}: ${p[1]} ms at ${p[0]}</title></circle>`).join(""); });
+  ends.forEach(e => s += `<text x="${W-Rm+8}" y="${e.y+4}" style="fill:${e.c};font-weight:600">${e.n}</text>`);
+  $(id).innerHTML = s;
+}
+function drawBench(){
+  lineChart("c-sort", BENCH.sort, {logY: true, xl: "parcels"}); lineChart("c-knap", BENCH.knap, {xl: "parcels (capacity fixed)"});
+  lineChart("c-dij", BENCH.dij, {logX: true, xl: "locations"}); lineChart("c-tsp", BENCH.tsp, {logY: true, xl: "stops"});
+}
+
+/* ---------- boot ---------- */
+S.parcels = loadParcels(SAMPLE_PARCELS); S.edges = loadRoads(SAMPLE_ROADS);
+setCap(S.cap); $("speed").value = S.speed; $("stopmin").value = S.stopMin; fillDepot(); update(false); drawBench();
+showTab(location.hash.slice(1));
+</script>
