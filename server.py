@@ -135,8 +135,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Mini-Courier Planner web server")
     ap.add_argument("--port", type=int, default=8000)
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    print(f"Courier Planner running at http://127.0.0.1:{a.port}  (Ctrl+C to stop)")
+    port = int(os.environ.get("PORT", a.port))
+    host = "0.0.0.0" if "PORT" in os.environ else "127.0.0.1"
+    srv = ThreadingHTTPServer((host, port), Handler)
+    print(f"Courier Planner running at http://{host}:{port}  (Ctrl+C to stop)")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
